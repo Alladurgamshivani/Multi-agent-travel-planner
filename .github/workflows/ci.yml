@@ -1,10 +1,11 @@
+
 name: TripMate AI CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
 
 jobs:
   test:
@@ -27,25 +28,53 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Verify Project Structure
+        run: |
+          pwd
+          ls -la
+          ls -la backend
+          ls -la backend/tests
+
+          test -f backend/pytest.ini
+          test -f backend/tests/conftest.py
+          test -f backend/requirements.txt
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          python -m pip install -r backend/requirements.txt
 
-      - name: Run Test Suite
+      - name: Diagnose Pytest
+        working-directory: backend
         env:
           APP_ENV: testing
           LLM_PROVIDER: mock
           LOG_LEVEL: WARNING
         run: |
-          cd backend
-          pytest tests/ -v
+          set -euxo pipefail
 
+          python --version
+          python -m pip show pytest pytest-asyncio
+
+          python -m pytest --version
+
+          python -m pytest \
+            --collect-only -vv tests
+
+      - name: Run Test Suite
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          LLM_PROVIDER: mock
+          LOG_LEVEL: WARNING
+        run: |
+          python -m pytest tests/ -vv --tb=short
